@@ -8,11 +8,13 @@
 import SwiftUI
 
 struct ContentView: View {
+    @Environment(\.appearsActive) private var appearsActive
     @State private var store = LauncherStore()
     @State private var isAddingApp = false
+    @State private var droppedFiles: [URL] = []
+    @State private var isOpeningDroppedFiles = false
 
     var body: some View {
-        @Bindable var store = store
         List {
             if store.items.isEmpty {
                 ContentUnavailableView(
@@ -34,22 +36,30 @@ struct ContentView: View {
             }
 
             Button {
+                droppedFiles.removeAll()
                 isAddingApp = true
             } label: {
                 Label("アプリを追加", systemImage: "plus")
             }
             .frame(maxWidth: .infinity)
+            .disabled(isOpeningDroppedFiles)
         }
         .frame(minWidth: 320, minHeight: 200)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if !droppedFiles.isEmpty {
+                DroppedFilesStatus(files: droppedFiles, isOpening: isOpeningDroppedFiles) {
+                    droppedFiles.removeAll()
+                }
+            } else if !store.items.isEmpty {
+                FileDropTarget(isEnabled: !isAddingApp && !isOpeningDroppedFiles) { files in
+                    droppedFiles = files
+                    AppDelegate.instance?.showLauncher()
+                }
+            }
+        }
         .toolbar(.hidden, for: .windowToolbar)
         .background(
-            KeyCaptureView(isEnabled: !isAddingApp) { event in
-                if store.launch(matching: event) {
-                    AppDelegate.instance?.hideApp()
-                    return true
-                }
-                return false
-            }
+            KeyCaptureView(isEnabled: !isAddingApp, onKeyDown: handleKeyDown)
         )
         .sheet(isPresented: $isAddingApp) {
             AddLauncherItemView(store: store)
@@ -70,8 +80,72 @@ struct ContentView: View {
             Text(store.lastErrorMessage ?? "")
         }
         .onExitCommand {
-            AppDelegate.instance?.hideApp()
+            if droppedFiles.isEmpty {
+                AppDelegate.instance?.hideApp()
+            } else if !isOpeningDroppedFiles {
+                droppedFiles.removeAll()
+            }
         }
+        .onChange(of: appearsActive) { _, isActive in
+            if !isActive {
+                droppedFiles.removeAll()
+            }
+        }
+    }
+
+    private func handleKeyDown(_ event: NSEvent) -> Bool {
+        if isOpeningDroppedFiles { return true }
+        guard !droppedFiles.isEmpty else {
+            guard store.launch(matching: event) else { return false }
+            AppDelegate.instance?.hideApp()
+            return true
+        }
+
+        guard let item = store.item(matching: event) else { return false }
+        guard !event.isARepeat else { return true }
+
+        let files = droppedFiles
+        isOpeningDroppedFiles = true
+        Task {
+            defer { isOpeningDroppedFiles = false }
+            do {
+                try await store.open(files, with: item)
+                droppedFiles.removeAll()
+                AppDelegate.instance?.hideApp()
+            } catch {
+                store.lastErrorMessage = "\(item.name) でファイルを開けませんでした。\n\(error.localizedDescription)"
+            }
+        }
+        return true
+    }
+}
+
+private struct DroppedFilesStatus: View {
+    let files: [URL]
+    let isOpening: Bool
+    let onCancel: () -> Void
+
+    var body: some View {
+        HStack {
+            VStack(alignment: .leading) {
+                if files.count == 1, let file = files.first {
+                    Text(file.lastPathComponent)
+                        .lineLimit(1)
+                } else {
+                    Text("\(files.count) 件のファイル")
+                }
+
+                Text(isOpening ? "ファイルを開いています…" : "開くアプリのキーを押してください")
+                    .foregroundStyle(.secondary)
+            }
+            .font(.callout)
+
+            Spacer()
+            Button("キャンセル", action: onCancel)
+                .disabled(isOpening)
+        }
+        .padding(12)
+        .background(.bar)
     }
 }
 

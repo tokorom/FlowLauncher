@@ -116,7 +116,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         return false
     }
 
-    private func sendToFront() {
+    func showLauncher() {
         guard let window = findMainWindow() else {
             openMainWindow()
             return
@@ -125,12 +125,12 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         window.collectionBehavior.insert(.moveToActiveSpace)
         NSApp.unhide(nil)
         window.makeKeyAndOrderFront(nil)
-        NSApp.activate(ignoringOtherApps: true)
+        NSApp.activate()
     }
 
     private func activateApp() {
         if shouldSendToFront() {
-            sendToFront()
+            showLauncher()
         } else {
             hideApp()
         }
