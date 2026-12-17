@@ -1,2 +1,3 @@
-### Fixed
-- Fix the logic of HotKey
+ファイルをドラッグ＆ドロップしている最中だとキーを押してもアプリが起動できない
+
+https://github.com/tokorom/FlowLauncher/issues/1
