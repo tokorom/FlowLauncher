@@ -75,17 +75,41 @@ final class LauncherStore {
         }
     }
 
-    func launch(matching event: NSEvent) -> Bool {
+    func item(matching event: NSEvent) -> LauncherItem? {
         guard let key = LauncherKey.normalize(event) else {
-            return false
+            return nil
         }
 
-        guard let item = items.first(where: { $0.key == key }) else {
+        return items.first { $0.key == key }
+    }
+
+    func launch(matching event: NSEvent) -> Bool {
+        guard let item = item(matching: event) else {
             return false
         }
 
         launch(item)
         return true
+    }
+
+    func open(_ files: [URL], with item: LauncherItem) async throws {
+        let appURL = item.resolvedURL ?? item.bundleIdentifier.flatMap {
+            NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0)
+        }
+        guard let appURL else {
+            throw LauncherStoreError.appNotFound(item.name)
+        }
+
+        let isAccessing = appURL.startAccessingSecurityScopedResource()
+        defer {
+            if isAccessing {
+                appURL.stopAccessingSecurityScopedResource()
+            }
+        }
+
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.activates = true
+        _ = try await NSWorkspace.shared.open(files, withApplicationAt: appURL, configuration: configuration)
     }
 
     private func launch(_ item: LauncherItem) {
@@ -100,7 +124,7 @@ final class LauncherStore {
         }
 
         guard let appURL = item.resolvedURL else {
-            lastErrorMessage = "\(item.name) の場所を見つけられませんでした。登録し直してください。"
+            lastErrorMessage = LauncherStoreError.appNotFound(item.name).localizedDescription
             return
         }
 
@@ -147,6 +171,7 @@ final class LauncherStore {
 enum LauncherStoreError: LocalizedError {
     case duplicatedKey
     case invalidKey
+    case appNotFound(String)
 
     var errorDescription: String? {
         switch self {
@@ -154,6 +179,8 @@ enum LauncherStoreError: LocalizedError {
             "そのキーはすでに登録されています。"
         case .invalidKey:
             "キーは1文字で入力してください。"
+        case .appNotFound(let name):
+            "\(name) の場所を見つけられませんでした。登録し直してください。"
         }
     }
 }
