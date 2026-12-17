@@ -15,7 +15,7 @@ struct FlowLauncherApp: App {
 
     var body: some Scene {
         WindowGroup(id: "main") {
-            ContentView(store: appDelegate.store)
+            ContentView()
         }
         .windowStyle(.hiddenTitleBar)
 
@@ -32,23 +32,17 @@ struct FlowLauncherApp: App {
 class AppDelegate: NSObject, NSApplicationDelegate {
     static var instance: AppDelegate?
 
-    let store = LauncherStore()
     private var doubleTapMonitor: DoubleTapMonitor?
     private var isTerminating = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         Self.instance = self
 
-        doubleTapMonitor = DoubleTapMonitor(
-            onDoubleTap: { [weak self] in self?.toggleLauncher() == true },
-            onDragKeyDown: { [weak self] event in self?.launchDuringDrag(matching: event) == true }
-        )
+        doubleTapMonitor = DoubleTapMonitor {
+            self.activateApp()
+        }
 
         setupMainWindow()
-    }
-
-    func applicationDidBecomeActive(_ notification: Notification) {
-        doubleTapMonitor?.installEventTapIfNeeded()
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
@@ -91,26 +85,11 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func hideApp() {
-        doubleTapMonitor?.cancelDragSelection()
         guard let window = findMainWindow() else {
             return
         }
 
         window.orderOut(nil)
-    }
-
-    private func launchDuringDrag(matching event: NSEvent) -> Bool {
-        guard let window = findMainWindow(),
-            window.isVisible,
-            window.attachedSheet == nil,
-            NSApp.modalWindow == nil,
-            store.launch(matching: event)
-        else {
-            return false
-        }
-
-        hideApp()
-        return true
     }
 
     private func shouldSendToFront() -> Bool {
@@ -149,14 +128,12 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.activate(ignoringOtherApps: true)
     }
 
-    private func toggleLauncher() -> Bool {
-        if doubleTapMonitor?.isSelectingDuringDrag == true || !shouldSendToFront() {
+    private func activateApp() {
+        if shouldSendToFront() {
+            sendToFront()
+        } else {
             hideApp()
-            return false
         }
-
-        sendToFront()
-        return true
     }
 
     private func findMainWindow() -> NSWindow? {
