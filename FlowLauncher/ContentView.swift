@@ -8,7 +8,7 @@
 import SwiftUI
 
 struct ContentView: View {
-    @State private var store = LauncherStore()
+    let store: LauncherStore
     @State private var isAddingApp = false
 
     var body: some View {

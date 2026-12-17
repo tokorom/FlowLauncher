@@ -79,6 +79,7 @@ final class KeyCaptureNSView: NSView {
             }
 
             guard self.isEnabled,
+                self.window?.isVisible == true,
                 event.window == self.window
             else {
                 return event
