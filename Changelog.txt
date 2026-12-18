@@ -1,3 +1,3 @@
-ファイルをドラッグ＆ドロップしている最中だとキーを押してもアプリが起動できない
+HotKeyで呼び出してもウィンドウが全面に出ない
 
-https://github.com/tokorom/FlowLauncher/issues/1
+https://github.com/tokorom/FlowLauncher/issues/4
