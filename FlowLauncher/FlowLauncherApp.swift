@@ -125,7 +125,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         window.collectionBehavior.insert(.moveToActiveSpace)
         NSApp.unhide(nil)
         window.makeKeyAndOrderFront(nil)
-        NSApp.activate()
+        // A global hotkey can fire while another app still owns keyboard focus.
+        NSApp.activate(ignoringOtherApps: true)
     }
 
     private func activateApp() {
